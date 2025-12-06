@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>To-Do: Sections</title>
+  <style>
+   
+    :root {
+      --bg-color: #f4f4f9;
+      --text-color: #333;
+      --card-bg: #ffffff;
+      --input-border: #ddd;
+      --accent: #007bff;
+      --accent-hover: #0056b3;
+      --danger: #ff6b6b;
+      --gold: #ffc107;
+      --shadow: 0 2px 5px rgba(0,0,0,0.05);
+      --section-header: #555;
+    }
+
+    body.dark-mode {
+      --bg-color: #121212;
+      --text-color: #e0e0e0;
+      --card-bg: #1e1e1e;
+      --input-border: #333;
+      --accent: #4dabf7;
+      --section-header: #aaa;
+      --shadow: 0 2px 5px rgba(0,0,0,0.5);
+    }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      max-width: 450px;
+      margin: 30px auto;
+      padding: 0 20px;
+      transition: background-color 0.3s, color 0.3s;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 25px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; letter-spacing: -0.5px; }
+
+    .controls { display: flex; gap: 15px; align-items: center; }
+    
+    .theme-btn {
+      background: none; border: none; font-size: 1.2rem; cursor: pointer;
+      color: var(--text-color); padding: 5px; border-radius: 50%;
+      transition: transform 0.2s;
+    }
+    .theme-btn:hover { transform: scale(1.1); background: rgba(128,128,128,0.1); }
+
+    .volume-control { display: flex; align-items: center; gap: 5px; font-size: 0.8rem; }
+    input[type=range] { width: 60px; cursor: pointer; accent-color: var(--accent); }
+
+    .input-group { display: flex; gap: 10px; margin-bottom: 30px; }
+    input[type=text] {
+      flex: 1; padding: 12px; border: 1px solid var(--input-border);
+      border-radius: 8px; background: var(--card-bg); color: var(--text-color);
+      outline: none; transition: border-color 0.2s;
+    }
+    input[type=text]:focus { border-color: var(--accent); }
+    
+    button#addBtn {
+      padding: 0 20px; background: var(--accent); color: white;
+      border: none; border-radius: 8px; font-weight: 600; cursor: pointer;
+    }
+
+    h3.section-title {
+      font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px;
+      color: var(--section-header); margin: 20px 0 10px 0; opacity: 0.8;
+      border-bottom: 2px solid var(--input-border); padding-bottom: 5px;
+    }
+    
+    .hidden { display: none; } 
+
+    ul { list-style: none; padding: 0; margin: 0; }
+    
+    li {
+      display: flex; align-items: center; background: var(--card-bg);
+      padding: 12px; margin-bottom: 10px; border-radius: 8px;
+      box-shadow: var(--shadow); transition: all 0.25s ease;
+      position: relative; overflow: hidden;
+    }
+
+
+    #favList li { border-left: 4px solid var(--gold); background: var(--card-bg); }
+
+
+    .task-text { flex: 1; margin: 0 12px; font-size: 1rem; word-break: break-word; }
+    .done .task-text { text-decoration: line-through; opacity: 0.5; }
+
+  
+    .actions { display: flex; gap: 2px; }
+    .icon-btn {
+      background: none; border: none; cursor: pointer; font-size: 1.1rem;
+      padding: 6px 8px; border-radius: 6px; opacity: 0.6;
+      transition: opacity 0.2s, background 0.2s, transform 0.1s;
+    }
+    .icon-btn:hover { opacity: 1; background: rgba(0,0,0,0.05); }
+    .icon-btn:active { transform: scale(0.95); }
+    
+    .btn-star.active { color: var(--gold); opacity: 1; }
+    .btn-check:hover { color: #28a745; }
+    .btn-delete:hover { color: var(--danger); }
+
+   
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    li.new-item { animation: slideIn 0.3s forwards; }
+
+    li.slide-out {
+      opacity: 0; transform: translateX(50px);
+      margin-bottom: -50px; pointer-events: none; z-index: -1;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>My Tasks</h1>
+    <div class="controls">
+      <div class="volume-control" title="Volume">
+        <span>🔊</span>
+        <input type="range" id="volSlider" min="0" max="1" step="0.1" value="0.5">
+      </div>
+      <button id="themeToggle" class="theme-btn" title="Toggle Mode">🌙</button>
+    </div>
+  </header>
+
+  <div class="input-group">
+    <input id="newTask" type="text" placeholder="Add a new task..." />
+    <button id="addBtn">Add</button>
+  </div>
+
+  <div id="favSection" class="hidden">
+    <h3 class="section-title">🌟 Important</h3>
+    <ul id="favList"></ul>
+  </div>
+
+  <div id="normalSection">
+    <h3 class="section-title">📝 Tasks</h3>
+    <ul id="normalList"></ul>
+  </div>
+
+  <script>
+ 
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    let globalVolume = 0.5;
+
+    function ensureAudio() { if (audioCtx.state === 'suspended') audioCtx.resume(); }
+
+    function playSound(type) {
+      ensureAudio();
+      if (globalVolume <= 0) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      const now = audioCtx.currentTime;
+
+      if (type === 'ding') {
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(1760, now + 0.05);
+        gain.gain.setValueAtTime(0.3 * globalVolume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.start(now); osc.stop(now + 0.3);
+      } else if (type === 'delete') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(150, now);
+        osc.frequency.linearRampToValueAtTime(80, now + 0.15);
+        gain.gain.setValueAtTime(0.25 * globalVolume, now);
+        gain.gain.linearRampToValueAtTime(0.001, now + 0.15);
+        osc.start(now); osc.stop(now + 0.15);
+      }
+      osc.connect(gain).connect(audioCtx.destination);
+    }
+
+    const favList = document.getElementById('favList');
+    const normalList = document.getElementById('normalList');
+    const favSection = document.getElementById('favSection');
+    
+ 
+    const input = document.getElementById('newTask');
+    const addBtn = document.getElementById('addBtn');
+    const themeBtn = document.getElementById('themeToggle');
+    const volSlider = document.getElementById('volSlider');
+
+
+    let tasks = JSON.parse(localStorage.getItem('tasks') || '[]');
+    let isDarkMode = localStorage.getItem('darkMode') === 'true';
+    globalVolume = parseFloat(localStorage.getItem('volume') || '0.5');
+
+
+    volSlider.value = globalVolume;
+    if (isDarkMode) { document.body.classList.add('dark-mode'); themeBtn.textContent = '☀️'; }
+
+    volSlider.oninput = (e) => { globalVolume = e.target.value; localStorage.setItem('volume', globalVolume); };
+    volSlider.onchange = () => playSound('ding');
+    themeBtn.onclick = () => {
+      isDarkMode = !isDarkMode;
+      document.body.classList.toggle('dark-mode', isDarkMode);
+      themeBtn.textContent = isDarkMode ? '☀️' : '🌙';
+      localStorage.setItem('darkMode', isDarkMode);
+    };
+
+    function save() {
+      localStorage.setItem('tasks', JSON.stringify(tasks));
+    }
+
+    function render() {
+
+      favList.innerHTML = '';
+      normalList.innerHTML = '';
+
+      let hasFavs = false;
+
+      tasks.forEach((task, index) => {
+
+        const li = document.createElement('li');
+        li.className = 'new-item'; // Add fade-in animation
+        if (task.done) li.classList.add('done');
+
+        const span = document.createElement('span');
+        span.className = 'task-text';
+        span.textContent = task.text;
+
+        const actions = document.createElement('div');
+        actions.className = 'actions';
+
+  
+        const starBtn = document.createElement('button');
+        starBtn.className = `icon-btn btn-star ${task.fav ? 'active' : ''}`;
+        starBtn.innerHTML = task.fav ? '★' : '☆';
+        starBtn.onclick = () => {
+          tasks[index].fav = !tasks[index].fav;
+          save();
+          render();
+        };
+
+        const checkBtn = document.createElement('button');
+        checkBtn.className = 'icon-btn btn-check';
+        checkBtn.innerHTML = '✓';
+        checkBtn.onclick = () => {
+          tasks[index].done = !tasks[index].done;
+          if (tasks[index].done) playSound('ding');
+          save();
+          render();
+        };
+
+       
+        const deleteBtn = document.createElement('button');
+        deleteBtn.className = 'icon-btn btn-delete';
+        deleteBtn.innerHTML = '🗑';
+        deleteBtn.onclick = () => {
+          playSound('delete');
+          li.classList.remove('new-item'); 
+          li.classList.add('slide-out');   
+          setTimeout(() => {
+
+            tasks.splice(index, 1);
+            save();
+            render();
+          }, 250);
+        };
+
+        actions.append(starBtn, checkBtn, deleteBtn);
+        li.append(span, actions);
+
+        if (task.fav) {
+          favList.appendChild(li);
+          hasFavs = true;
+        } else {
+          normalList.appendChild(li);
+        }
+      });
+
+      if (hasFavs) {
+        favSection.classList.remove('hidden');
+      } else {
+        favSection.classList.add('hidden');
+      }
+    }
+
+    addBtn.onclick = () => {
+      const text = input.value.trim();
+      if (!text) return;
+      tasks.push({ text, done: false, fav: false });
+      save();
+      render();
+      input.value = '';
+      input.focus();
+    };
+    input.addEventListener('keyup', e => { if (e.key === 'Enter') addBtn.click(); });
+
+    render();
+
+  </script>
+</body>
+</html>
